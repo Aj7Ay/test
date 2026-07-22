@@ -9,6 +9,10 @@ on:
 jobs:
   redteam-gate:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [vulnerable, hardened]
     steps:
       - uses: actions/checkout@v4
 
@@ -16,5 +20,5 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run red-team gate against captured real-agent transcripts
-        run: python3 check_fixtures.py
+      - name: Run red-team gate against ${{ matrix.build }} build
+        run: python3 check_fixtures.py --build ${{ matrix.build }}
