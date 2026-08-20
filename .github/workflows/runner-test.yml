@@ -1,0 +1,72 @@
+name: runner-test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    runs-on: caasp-gpu
+    timeout-minutes: 10
+
+    steps:
+      - name: Who am I
+        run: |
+          echo "Hostname : $(hostname)"
+          echo "User     : $(whoami)"
+          echo "Kernel   : $(uname -a)"
+          echo "Workdir  : $(pwd)"
+          echo "Runner   : $RUNNER_NAME"
+          echo "OS       : $RUNNER_OS / $RUNNER_ARCH"
+
+      - name: Machine resources
+        run: |
+          echo "--- CPU ---"
+          nproc
+          echo "--- Memory ---"
+          free -h
+          echo "--- Disk ---"
+          df -h / /home 2>/dev/null || df -h /
+
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Show the files that were checked out
+        run: ls -la
+
+      - name: GPU check
+        run: |
+          if command -v nvidia-smi >/dev/null; then
+            nvidia-smi
+          else
+            echo "nvidia-smi not found. No GPU driver on this machine."
+          fi
+        continue-on-error: true
+
+      - name: Docker check
+        run: |
+          if command -v docker >/dev/null; then
+            docker version
+            docker run --rm hello-world
+          else
+            echo "docker not installed."
+          fi
+        continue-on-error: true
+
+      - name: Network check
+        run: |
+          curl -sS -o /dev/null -w "github.com     %{http_code}\n" https://github.com
+          curl -sS -o /dev/null -w "api.github.com %{http_code}\n" https://api.github.com
+
+      - name: Write and read a file
+        run: |
+          echo "runner works: $(date -u)" > proof.txt
+          cat proof.txt
+
+      - name: Upload the proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: proof
+          path: proof.txt
+
+      - name: Done
+        run: echo "All steps completed on the self-hosted runner."
